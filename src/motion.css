@@ -1,0 +1,126 @@
+@keyframes rise-in {
+  from { opacity: 0; translate: var(--from-x, 0) var(--from-y, 30px); }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes pop-in {
+  from { opacity: 0; scale: .74; }
+  65% { opacity: 1; scale: 1.06; }
+  to { opacity: 1; scale: 1; }
+}
+@keyframes frame-in {
+  from { opacity: 0; scale: .93; translate: 0 32px; }
+  to { opacity: 1; scale: 1; translate: 0 0; }
+}
+@keyframes float-tile { 50% { translate: 0 -9px; } }
+@keyframes scroll-cue {
+  0%, 70%, 100% { opacity: 1; transform: translateY(0); }
+  44% { opacity: 0; transform: translateY(7px); }
+  45% { opacity: 0; transform: translateY(0); }
+}
+@keyframes draw-line { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes preview-in {
+  from { opacity: 0; transform: perspective(850px) rotateX(10deg) translateY(36px) scale(.94); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes drift { from { transform: translateY(0); } to { transform: translateY(var(--drift)); } }
+@keyframes preview-drift { from { translate: 0 6%; } to { translate: 0 -6%; } }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root { --ease-out: cubic-bezier(.18,.78,.24,1); }
+
+  /* Intro */
+  .hello { --from-y: 14px; animation: rise-in .45s var(--ease-out) backwards; }
+  .hello:not(:hover) span { animation: wave .75s .35s ease-in-out; }
+  h1 span {
+    display: inline-block;
+    animation: rise-in .62s var(--ease-out) calc(60ms + 80ms * var(--index)) backwards;
+  }
+  .intro .role, .intro .summary, .intro .actions, .intro .socials {
+    --from-y: 18px;
+    animation: rise-in .56s var(--ease-out) .26s backwards;
+  }
+  .intro .summary { animation-delay: .33s; }
+  .intro .actions { animation-delay: .4s; }
+  .intro .socials { animation-delay: .46s; }
+  .portrait { animation: frame-in .82s var(--ease-out) .08s backwards; }
+  .code-tile {
+    animation: pop-in .58s var(--ease-out) .5s backwards, float-tile 3.6s 1.1s ease-in-out;
+  }
+  .code-braces { animation-delay: .68s, .8s; animation-direction: normal, reverse; }
+  .availability { --from-x: -24px; --from-y: 0; animation: rise-in .65s var(--ease-out) .76s backwards; }
+  .mouse::after { animation: scroll-cue 1.5s ease-in-out 3; }
+
+  /* Stagger within a row and start fresh on the next row. */
+  [data-reveal="pending"] { opacity: 0; }
+  [data-reveal="shown"] { animation: rise-in .62s var(--ease-out) var(--delay, 0ms) backwards; }
+  .section-title[data-reveal="shown"] p { --from-y: 14px; animation: rise-in .55s var(--ease-out) .1s backwards; }
+  .skill[data-reveal="shown"] li {
+    --from-y: 15px;
+    animation: rise-in .42s var(--ease-out) calc(var(--delay, 0ms) + 90ms + 42ms * var(--index)) backwards;
+  }
+  .service[data-reveal="shown"] { animation-name: frame-in; }
+  .service[data-reveal="shown"] .service-icon {
+    animation: pop-in .55s var(--ease-out) calc(var(--delay, 0ms) + .18s) backwards;
+  }
+  .timeline article[data-reveal="shown"] > div::before { animation: pop-in .53s var(--ease-out) .14s backwards; }
+  .timeline article[data-reveal="shown"] > div::after {
+    content: ''; position: absolute; inset: 8px auto 0 -1px; width: 2px; z-index: -1;
+    transform-origin: top; background: linear-gradient(var(--blue), #92bdff);
+    animation: draw-line .85s var(--ease-out) .15s backwards;
+  }
+  .timeline article > div { isolation: isolate; }
+  .project[data-reveal="shown"] { animation-name: preview-in; animation-duration: .72s; }
+  .project[data-reveal="shown"] .project-label {
+    --from-y: 12px;
+    animation: rise-in .46s var(--ease-out) calc(var(--delay, 0ms) + 100ms) backwards;
+  }
+  .screen img { --from-y: 10px; animation: rise-in .3s var(--ease-out); }
+  .service .more svg, .contact-link svg, .socials svg { transition: transform .28s var(--ease-out); }
+  .service:hover .more svg { transform: translateX(6px); }
+  .contact-link:hover svg { transform: translate(2px, -2px); }
+  .socials .round:hover svg { transform: rotate(-8deg) scale(1.12); }
+
+  /* Focused controls should respond immediately, even during an entrance. */
+  [data-reveal]:focus-within, .intro :focus-within {
+    opacity: 1 !important; translate: none !important; scale: none !important; transform: none !important;
+  }
+  @media (min-width: 761px) {
+    .skill:nth-child(even), .service:nth-child(2), .contact-form { --delay: 90ms; }
+    .service:nth-child(3) { --delay: 180ms; }
+    .contact-list, .timeline article { --from-x: -28px; --from-y: 0; }
+    .contact-form { --from-x: 28px; --from-y: 0; }
+  }
+  @media (min-width: 991px) {
+    .project:nth-child(3n+2) { --delay: 90ms; }
+    .project:nth-child(3n) { --delay: 180ms; }
+  }
+  @media (min-width: 581px) and (max-width: 990px) {
+    .project:nth-child(even) { --delay: 90ms; }
+  }
+  @media (max-width: 760px) {
+    .timeline article[data-reveal="shown"] > div::after { inset: -21px auto -34px -25px; }
+    .timeline article:last-child > div::after { bottom: 0; }
+  }
+
+  /* These layers follow the scroll position in both directions. */
+  @supports (animation-timeline: view()) {
+    .hero { view-timeline: --hero block; view-timeline-inset: var(--header) 0; }
+    .portrait::after { --drift: 80px; }
+    .portrait::before { --drift: 32px; }
+    .availability { --drift: -60px; }
+    .portrait::before, .portrait::after {
+      animation: drift linear both;
+      animation-timeline: --hero;
+      animation-range: exit 0% exit 100%;
+    }
+    .availability {
+      animation: rise-in .65s var(--ease-out) .76s backwards, drift linear both;
+      animation-timeline: auto, --hero;
+      animation-range: normal, exit 0% exit 100%;
+    }
+    .preview img {
+      animation: preview-drift linear both;
+      animation-timeline: view();
+    }
+  }
+}
