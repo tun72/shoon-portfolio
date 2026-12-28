@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('Navigation and responsive layout at phone, tablet and laptop widths', async ({ page }) => {
-  for (const width of [320, 375, 430, 600, 768, 861, 1024, 1440]) {
+  for (const width of [320, 340, 375, 430, 600, 768, 861, 1024, 1440]) {
     await page.setViewportSize({ width, height: width < 900 ? 812 : 900 })
     const header = page.getByRole('navigation', { name: 'Main' })
     if (width <= 860) await header.getByRole('button', { name: 'Open menu' }).click()
@@ -27,6 +27,31 @@ test('Navigation and responsive layout at phone, tablet and laptop widths', asyn
     await dialog.getByRole('button', { name: 'Close details' }).click()
     await header.getByRole('link', { name: /back to top/i }).click()
   }
+})
+
+test('Theme follows the device by default and remembers both explicit choices', async ({ page }) => {
+  const root = page.locator('html')
+  const background = () => page.locator('body').evaluate(el => getComputedStyle(el).backgroundColor)
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.reload()
+  await expect(root).toHaveAttribute('data-theme', 'dark')
+  await expect(page.getByRole('button', { name: 'Switch to light mode' })).toBeVisible()
+  const dark = await background()
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect(root).toHaveAttribute('data-theme', 'light')
+  const light = await background()
+  expect(light).not.toBe(dark)
+
+  await page.setViewportSize({ width: 340, height: 740 })
+  await page.getByRole('button', { name: 'Switch to dark mode' }).click()
+  await page.reload()
+  await expect(root).toHaveAttribute('data-theme', 'dark')
+  await expect.poll(background).toBe(dark)
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.getByRole('button', { name: 'Switch to light mode' }).click()
+  await page.reload()
+  await expect(root).toHaveAttribute('data-theme', 'light')
+  await expect.poll(background).toBe(light)
 })
 
 test('A recruiter can download the supplied CV and reach all profile channels', async ({page}) => {
@@ -74,15 +99,43 @@ test('Top bar tracks scrolling in both directions and adapts to changing page he
 
 test.describe('Scroll animations', () => {
   test.use({ reducedMotion: 'no-preference' })
+  test('Mobile availability badge stays aligned with the portrait while scrolling', async ({ page }) => {
+    const width = 340
+    await page.setViewportSize({ width, height: 730 })
+    const portrait = page.locator('.portrait')
+    const badge = page.locator('.availability')
+    await portrait.evaluate(el => el.scrollIntoView({ behavior: 'instant', block: 'center' }))
+    await expect(portrait).toHaveCSS('opacity', '1')
+    await expect(badge).toHaveCSS('opacity', '1')
+    const position = async () => {
+      const frame = await portrait.boundingBox()
+      const label = await badge.boundingBox()
+      for (const box of [frame, label]) {
+        expect(box.x).toBeGreaterThanOrEqual(0)
+        expect(box.x + box.width).toBeLessThanOrEqual(width)
+      }
+      return label.y - frame.y
+    }
+    const offset = await position()
+    for (const top of [90, -180, 90]) {
+      await page.evaluate(distance => window.scrollBy({ top: distance, behavior: 'instant' }), top)
+      await expect(badge).toBeInViewport()
+      expect(Math.abs(await position() - offset)).toBeLessThan(2)
+    }
+  })
+
   for (const width of [390, 1440]) {
     test(`Reveal cards once as they enter the viewport at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 })
-      await expect(page.locator('.code-tag')).toHaveCSS('animation-name', /float-tile/)
+      if (width > 760) await expect(page.locator('.code-tag')).toHaveCSS('animation-name', /float-tile/)
       const first = page.locator('.skill').first()
       await expect(first).toHaveAttribute('data-reveal', 'pending')
       await first.evaluate(el => el.scrollIntoView({ behavior: 'instant', block: 'center' }))
-      await expect(first).toHaveCSS('animation-name', 'rise-in')
-      await expect(first.locator('li').last()).toHaveCSS('animation-name', 'rise-in')
+      await expect(first).toHaveAttribute('data-reveal', 'shown')
+      if (width > 760) {
+        await expect(first).toHaveCSS('animation-name', 'rise-in')
+        await expect(first.locator('li').last()).toHaveCSS('animation-name', 'rise-in')
+      }
       await expect(first).toHaveCSS('opacity', '1')
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
       await expect(first).not.toBeInViewport()
@@ -97,28 +150,68 @@ test.describe('Scroll animations', () => {
       const last = page.locator('.project').last()
       await last.evaluate(el => el.scrollIntoView({ behavior: 'instant', block: 'center' }))
       await expect(last).toHaveAttribute('data-reveal', 'shown')
-      await expect(last).toHaveCSS('animation-name', 'preview-in')
+      if (width > 760) await expect(last).toHaveCSS('animation-name', 'preview-in')
       await expect(last).toHaveCSS('opacity', '1')
       await expect(page.locator('body')).toHaveJSProperty('scrollWidth', width)
     })
   }
 })
 
-test('Services support keyboard and backdrop dismissal, with focus return', async ({page}) => {
+test('Service dialogs stay open until the close button is activated and return focus', async ({page}) => {
   const buttons = page.locator('.service')
+  const dialog = page.getByRole('dialog')
+  const close = dialog.getByRole('button', { name: 'Close details' })
   for (const button of await buttons.all()) {
     await button.focus()
     await page.keyboard.press('Enter')
-    await expect(page.getByRole('dialog')).toBeVisible()
-    await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(3)
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('listitem')).toHaveCount(3)
     await page.keyboard.press('Escape')
+    await expect(dialog).toBeVisible()
+    await close.press('Enter')
+    await expect(dialog).toHaveCount(0)
     await expect(button).toBeFocused()
   }
   await buttons.nth(1).click()
-  await expect(page.getByRole('dialog')).toContainText('appointment')
+  await expect(dialog).toContainText('appointment')
   await page.mouse.click(16,22)
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(dialog).toBeVisible()
+  await close.click()
+  await expect(dialog).toHaveCount(0)
   await expect(buttons.nth(1)).toBeFocused()
+})
+
+test('Small phone project dialog pins its close button and scrolls independently of the page', async ({ page }) => {
+  await page.setViewportSize({ width: 340, height: 440 })
+  const trigger = page.getByRole('button', { name: /Smart Kids Learning/ })
+  await trigger.evaluate(el => el.scrollIntoView({ block: 'center' }))
+  const initialScroll = await page.evaluate(() => window.scrollY)
+  const triggerY = (await trigger.boundingBox()).y
+  await trigger.click()
+  const dialog = page.getByRole('dialog', { name: 'Smart Kids Learning' })
+  const close = dialog.getByRole('button', { name: 'Close details' })
+  const source = dialog.getByRole('link', { name: 'View on GitHub' })
+  await expect(close).toBeInViewport()
+  await expect(source).not.toBeInViewport()
+  const closeY = (await close.boundingBox()).y
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeVisible()
+  await page.mouse.click(2, 2)
+  await expect(dialog).toBeVisible()
+  await page.mouse.wheel(0, 450)
+
+  await page.mouse.move(170, 220)
+  await page.mouse.wheel(0, 900)
+  await expect(source).toBeInViewport()
+  await expect(close).toBeInViewport()
+  expect((await close.boundingBox()).y).toBeCloseTo(closeY, 0)
+  // The native modal makes background controls inert, so inspect the card by CSS.
+  const card = page.locator('.project').filter({ hasText: 'Smart Kids Learning' })
+  expect((await card.boundingBox()).y).toBeCloseTo(triggerY, 0)
+  await close.click()
+  await expect(dialog).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(initialScroll)
 })
 
 test('Education and coursework can be compared', async ({page}) => {
@@ -152,7 +245,7 @@ test('All nine project dialogs have matching source links and working galleries'
     await expect(modal.getByRole('img')).toHaveAttribute('alt', project.screens[0])
     await modal.getByLabel('Previous screenshot').click()
     await expect(modal.getByRole('img')).toHaveAttribute('alt', project.screens[2])
-    await page.keyboard.press('Escape')
+    await modal.getByRole('button', {name: 'Close details'}).click()
     await expect(cards.nth(i)).toBeFocused()
   }
   for (const [name,total] of [['Web apps',6],['Desktop',1],['Data & AI',2]]) {
@@ -164,7 +257,7 @@ test('All nine project dialogs have matching source links and working galleries'
   await page.getByLabel('Next screenshot').click()
   await page.getByLabel('Next screenshot').click()
   await expect(page.getByRole('dialog')).toContainText('Blue sample incorrectly classified as silver')
-  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Close details' }).click()
   await expect(cards).toHaveCount(2)
   await expect(cards.nth(1)).toBeFocused()
 })

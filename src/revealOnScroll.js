@@ -12,7 +12,8 @@ function reveal(entries, observer) {
 export function revealOnScroll(element) {
   if (!window.IntersectionObserver || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
-  observer ??= new IntersectionObserver(reveal)
+  // Start just before a card reaches the screen so a fast swipe never waits for it.
+  observer ??= new IntersectionObserver(reveal, { rootMargin: '0px 0px 48px' })
   element.dataset.reveal = 'pending'
   observer.observe(element)
   return () => {

@@ -24,9 +24,11 @@
 }
 @keyframes drift { from { transform: translateY(0); } to { transform: translateY(var(--drift)); } }
 @keyframes preview-drift { from { translate: 0 6%; } to { translate: 0 -6%; } }
+@keyframes theme-icon { from { opacity: .4; rotate: -35deg; scale: .7; } }
 
 @media screen and (prefers-reduced-motion: no-preference) {
   :root { --ease-out: cubic-bezier(.18,.78,.24,1); }
+  .theme-toggle svg { animation: theme-icon .28s var(--ease-out); }
 
   /* Intro */
   .hello { --from-y: 14px; animation: rise-in .45s var(--ease-out) backwards; }
@@ -98,12 +100,24 @@
     .project:nth-child(even) { --delay: 90ms; }
   }
   @media (max-width: 760px) {
+    /* Keep the photo, frame and badge together and reveal each card as one layer. */
+    :root { --from-y: 14px; }
+    .portrait { animation: rise-in .52s var(--ease-out) .12s backwards; }
+    .code-tile, .availability { animation: none; }
+    [data-reveal="shown"], .service[data-reveal="shown"], .project[data-reveal="shown"] {
+      animation: rise-in .44s var(--ease-out) backwards;
+    }
+    .skill[data-reveal="shown"] li,
+    .service[data-reveal="shown"] .service-icon,
+    .project[data-reveal="shown"] .project-label,
+    .section-title[data-reveal="shown"] p { animation: none; }
     .timeline article[data-reveal="shown"] > div::after { inset: -21px auto -34px -25px; }
     .timeline article:last-child > div::after { bottom: 0; }
   }
 
   /* These layers follow the scroll position in both directions. */
-  @supports (animation-timeline: view()) {
+  @media (min-width: 761px) and (hover: hover) {
+   @supports (animation-timeline: view()) {
     .hero { view-timeline: --hero block; view-timeline-inset: var(--header) 0; }
     .portrait::after { --drift: 80px; }
     .portrait::before { --drift: 32px; }
@@ -122,5 +136,6 @@
       animation: preview-drift linear both;
       animation-timeline: view();
     }
+   }
   }
 }

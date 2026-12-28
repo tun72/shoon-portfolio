@@ -3,7 +3,7 @@ import { FaGithub, FaLinkedinIn } from 'react-icons/fa6'
 import {
   LuArrowDown, LuArrowRight, LuArrowUp, LuArrowUpRight, LuBraces, LuBriefcaseBusiness,
   LuCalendarDays, LuChartNoAxesCombined, LuCheck, LuCodeXml, LuCopy, LuDatabase, LuDownload,
-  LuGraduationCap, LuLayers, LuMail, LuMapPin, LuMenu, LuPanelsTopLeft, LuSend, LuX,
+  LuGraduationCap, LuLayers, LuMail, LuMapPin, LuMenu, LuMoon, LuPanelsTopLeft, LuSend, LuSun, LuX,
 } from 'react-icons/lu'
 import { profile, qualifications, services, skills } from './content'
 import { Modal, Projects } from './Projects'
@@ -23,6 +23,39 @@ function Wordmark() {
   </a>
 }
 
+function ThemeToggle() {
+  const [theme, setTheme] = useState(document.documentElement.dataset.theme)
+  const nextTheme = theme === 'dark' ? 'light' : 'dark'
+
+  function applyTheme(value) {
+    document.documentElement.dataset.theme = value
+    document.querySelector('meta[name="theme-color"]').content = value === 'dark' ? '#0c1220' : '#ffffff'
+    setTheme(value)
+  }
+
+  useEffect(() => {
+    const system = window.matchMedia('(prefers-color-scheme: dark)')
+    function followSystem() {
+      try {
+        if (localStorage.getItem('portfolio-theme')) return
+      } catch {}
+      applyTheme(system.matches ? 'dark' : 'light')
+    }
+    system.addEventListener('change', followSystem)
+    return () => system.removeEventListener('change', followSystem)
+  }, [])
+
+  function toggleTheme() {
+    applyTheme(nextTheme)
+    try { localStorage.setItem('portfolio-theme', nextTheme) } catch {}
+  }
+
+  const label = 'Switch to ' + nextTheme + ' mode'
+  return <button className="round theme-toggle" type="button" aria-label={label} title={label} onClick={toggleTheme}>
+    {nextTheme === 'dark' ? <LuMoon /> : <LuSun />}
+  </button>
+}
+
 function Header() {
   const [active, setActive] = useState('about')
   const [open, setOpen] = useState(false)
@@ -33,30 +66,40 @@ function Header() {
   useEffect(() => {
     const elements = [...document.querySelectorAll('main > section')]
     const bar = progress.current
-    let frame
+    let frame, range, positions, lastSection, lastPercent
     function update() {
       frame = null
-      const range = document.documentElement.scrollHeight - window.innerHeight
-      const fraction = range > 0 ? Math.max(0, Math.min(1, window.scrollY / range)) : 0
-      const current = elements.filter(el => el.getBoundingClientRect().top <= window.innerHeight * 0.33).at(-1)
+      const y = window.scrollY
+      const fraction = range > 0 ? Math.max(0, Math.min(1, y / range)) : 0
+      const current = positions.findLast(section => section.start <= y)?.id || 'about'
+      const percent = Math.round(fraction * 100)
       bar.style.setProperty('--progress', fraction)
-      bar.setAttribute('aria-valuenow', Math.round(fraction * 100))
-      setActive(current?.id || 'about')
+      if (percent !== lastPercent) bar.setAttribute('aria-valuenow', percent)
+      if (current !== lastSection) setActive(current)
+      lastSection = current
+      lastPercent = percent
     }
     function scheduleUpdate() {
       frame ??= requestAnimationFrame(update)
     }
-    update()
-    // Filters, expanded projects and qualification tabs all change the scroll range.
-    const resize = new ResizeObserver(scheduleUpdate)
+    // Read layout only when the viewport, filters or section heights change.
+    function measure() {
+      const height = window.innerHeight
+      range = document.documentElement.scrollHeight - height
+      positions = elements.map(el => ({ id: el.id, start: el.offsetTop - height * .33 }))
+      scheduleUpdate()
+    }
+    measure()
+    const resize = new ResizeObserver(measure)
     resize.observe(document.body)
+    elements.forEach(el => resize.observe(el))
     window.addEventListener('scroll', scheduleUpdate, { passive: true })
-    window.addEventListener('resize', scheduleUpdate)
+    window.addEventListener('resize', measure)
     return () => {
       resize.disconnect()
       cancelAnimationFrame(frame)
       window.removeEventListener('scroll', scheduleUpdate)
-      window.removeEventListener('resize', scheduleUpdate)
+      window.removeEventListener('resize', measure)
     }
   }, [])
 
@@ -96,7 +139,10 @@ function Header() {
         {sections.map(name => <a key={name} href={'#' + name.toLowerCase()}
           aria-current={active === name.toLowerCase() ? 'location' : undefined}>{name}</a>)}
       </div>
-      <a href="#contact" className="button primary contact-link">Contact me <LuArrowUpRight /></a>
+      <div className="nav-actions">
+        <a href="#contact" className="button primary contact-link">Contact me <LuArrowUpRight /></a>
+        <ThemeToggle />
+      </div>
     </nav>
   </header>
 }
@@ -184,15 +230,17 @@ function Services() {
         {services.map((service, index) => {
           const Icon = serviceIcons[index]
           return <button key={service.title} className={'service tone-' + index} ref={revealOnScroll}
-            onClick={() => setSelected(index)} aria-haspopup="dialog">
+            onClick={event => {
+              event.currentTarget.focus({ preventScroll: true })
+              setSelected(index)
+            }} aria-haspopup="dialog">
             <Icon className="service-icon" />
             <span className="service-title">{service.title}</span>
             <span className="more">View more <LuArrowRight /></span>
           </button>
         })}
       </div>
-      {selected !== null && <Modal className={'service-modal tone-' + selected} onClose={() => setSelected(null)}>
-        <h2 id="detail-title">{services[selected].title}</h2>
+      {selected !== null && <Modal title={services[selected].title} className={'service-modal tone-' + selected} onClose={() => setSelected(null)}>
         <p>{services[selected].intro}</p>
         <ul>{services[selected].examples.map(example => <li key={example}>
           <LuCheck />{example}

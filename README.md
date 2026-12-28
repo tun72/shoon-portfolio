@@ -27,10 +27,11 @@ Open the local address shown by Vite. No database, account or environment variab
 
 - [src/content.js](src/content.js) holds the profile, skill groups, services, qualifications and ordered project list. The first six projects appear initially. Each slug matches a public repository under ShoonLH.
 - [src/App.jsx](src/App.jsx) contains the introduction, navigation and contact form. [src/Projects.jsx](src/Projects.jsx) contains project browsing, screenshot galleries and shared dialogs.
-- [src/styles.css](src/styles.css) defines the layout, responsive breakpoints and color palette. The portrait uses a display filter to soften the studio background. The source JPEG remains unchanged.
+- [src/styles.css](src/styles.css) defines the layout and both color palettes. The site follows the device theme until a visitor uses the sun or moon button. The browser remembers that choice in local storage when available. The portrait uses a display filter to soften the studio background. The source JPEG remains unchanged.
+- [src/dialog.css](src/dialog.css) keeps each popup title and close button fixed above its scrolling content. The underlying page stays in place. Only the close button dismisses the popup, including when activated with Enter or Space.
 - [public/images/projects](public/images/projects) contains the coursework screenshots. For each project, the filename is the repository slug followed by a hyphen and its one-based screenshot number. Update the caption at the same time as the image.
 - [public/shoon-lae-htoo-cv.pdf](public/shoon-lae-htoo-cv.pdf) is the supplied three-page CV. After replacing it, run `npm run offline` to refresh both the regular download and the embedded copy.
-- [src/revealOnScroll.js](src/revealOnScroll.js) triggers the entrance effects in [src/motion.css](src/motion.css) once per item. Browsers with scroll timelines also move the portrait decorations and project previews as you scroll. Reduced motion disables the effects and smooth scrolling.
+- [src/revealOnScroll.js](src/revealOnScroll.js) triggers the entrance effects in [src/motion.css](src/motion.css) once per item. Small screens use a short reveal with the portrait and its decorations moving together. Larger screens with a pointer and scroll timeline support also use parallax. Reduced motion disables the effects and smooth scrolling.
 - The top progress bar in [src/App.jsx](src/App.jsx) follows the page position even with reduced motion. It recalculates when the viewport or page height changes.
 - [public/notices.txt](public/notices.txt) includes licenses and credits for the interface dependencies.
 
@@ -47,3 +48,5 @@ The site is prepared for local review. Before making it public, review the scree
 [Specification, revision 1](.craft/portfolio/specification.md) · [Content model, revision 1](.craft/portfolio/data-model.md)
 
 The subsequent request to replace the résumé with the supplied CV supersedes the one-page and phone exclusion requirements in S3 and A2 of revision 1.
+
+The later request for close-button-only popups supersedes the Escape and backdrop behavior in S14, A5 and A6. Returning focus to the original card still applies.
